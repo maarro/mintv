@@ -25,9 +25,14 @@ let last = ''
 export const lastFocus = () => last
 export const setLast = (v: string) => void (last = v)
 const refs = new Map<string, any>()
-export const focusOn = (id: string) => {
+export const refOf = (id: string) => refs.get(id) ?? null
+let current = ''
+/** Flyttar markeringen. En vy som precis visats igen hinner inte alltid med, så det provas några gånger. */
+export const focusOn = (id: string, tries = 10) => {
   const r = refs.get(id)
+  if (!id || current === id) return
   if (r) (r.requestTVFocus ?? r.focus)?.call(r)
+  if (tries) setTimeout(() => focusOn(id, tries - 1), 80)
 }
 
 type ItemProps = Omit<PressableProps, 'style' | 'children'> & {
@@ -55,10 +60,12 @@ export function Item({ fid, first, style, on, grow = 1, children, onFocus, onBlu
       delayLongPress={500}
       onFocus={(e) => {
         if (fid && !/^(p|flik):/.test(fid)) last = fid
+        if (fid) current = fid
         setF(true)
         onFocus?.(e)
       }}
       onBlur={(e) => {
+        if (fid && current === fid) current = ''
         setF(false)
         onBlur?.(e)
       }}

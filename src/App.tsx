@@ -10,7 +10,7 @@ import { Browse, Detail, Grid, Home, type Nav, Search, useAllCats } from './medi
 import { Player } from './Player'
 import { Live, Settings } from './screens'
 import { load, useNow, useStore, useToast } from './store'
-import { Btn, C, focusOn, Group, hm, lastFocus, setLast, T, z } from './ui'
+import { Btn, C, focusOn, Group, hm, lastFocus, refOf, setLast, T, z } from './ui'
 import { VodPlayer } from './VodPlayer'
 import type { Category, Channel, Clip, Kind, Title } from './xtream'
 
@@ -38,6 +38,17 @@ function Toast() {
 }
 function MyChoices({ edit }: { edit: () => void }) {
   return <Settings edit={edit} groups={useAllCats()} />
+}
+
+/** Flikraden. Pil upp hamnar alltid på fliken man är på. */
+function TabBar({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
+  const [to, setTo] = useState<any[]>([])
+  useEffect(() => setTo([refOf(`flik:${tab}`)].filter(Boolean)), [tab])
+  return (
+    <Group {...({ destinations: to } as object)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(4), paddingTop: z(14), paddingBottom: z(12) }}>
+      {TABS.map(([id, name]) => <Btn key={id} fid={`flik:${id}`} label={name} active={tab === id} onPress={() => setTab(id)} style={tab === id ? undefined : { backgroundColor: 'transparent' }} />)}
+    </Group>
+  )
 }
 
 export default function App() {
@@ -90,9 +101,7 @@ export default function App() {
     body = (
       <>
         <View style={[{ flex: 1 }, !!top && { display: 'none' }]}>
-          <Group style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(4), paddingTop: z(14), paddingBottom: z(12) }}>
-            {TABS.map(([id, name]) => <Btn key={id} fid={`flik:${id}`} label={name} active={tab === id} onPress={() => setTab(id)} style={tab === id ? undefined : { backgroundColor: 'transparent' }} />)}
-          </Group>
+          <TabBar tab={tab} setTab={setTab} />
           <Clock />
           <View key={account.base + account.user} style={{ flex: 1, overflow: 'hidden' }}>
             {tab === 'sok' ? <Search nav={nav} /> : tab === 'hem' ? <Home nav={nav} /> : tab === 'serier' ? <Browse key="s" k="s" nav={nav} /> : tab === 'filmer' ? <Browse key="m" k="m" nav={nav} /> : tab === 'live' ? <Live play={nav.live} /> : <MyChoices edit={() => push({ v: 'konto' })} />}

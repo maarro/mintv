@@ -76,14 +76,14 @@ function Pic({ src, name, id, s = 16 }: { src: string | null; name: string; id: 
 }
 
 /** Affischen växer till en bred bild med fakta när den markeras. */
-const Poster = memo(function Poster({ t, row, first, nav }: { t: Title; row: string; first?: boolean; nav: Nav }) {
+const Poster = memo(function Poster({ t, row, first, nav, onFocus }: { t: Title; row: string; first?: boolean; nav: Nav; onFocus?: () => void }) {
   const [f, setF] = useState(false)
   const info = useDetails(f ? t : null, 600).data
   const full = info?.title ?? t
   useStore() // hjärtat/listan uppdateras direkt
   return (
     <View {...at(GUT)}>
-      <Item fid={`${row}:${t.k}${t.id}`} first={first} onFocus={() => setF(true)} onBlur={() => setF(false)} onPress={() => nav.open(t)} onLongPress={() => toggleList(full)}
+      <Item fid={`${row}:${t.k}${t.id}`} first={first} onFocus={() => { setF(true); onFocus?.() }} onBlur={() => setF(false)} onPress={() => nav.open(t)} onLongPress={() => toggleList(full)}
         accessibilityLabel={t.name}
         style={{ width: z(f ? WIDE : PW), height: z(PH), borderRadius: z(8), overflow: 'hidden', borderWidth: z(3), borderColor: f ? C.ink : 'transparent' }}>
         <Pic src={f ? (full.back ?? t.img) : t.img} name={f ? '' : t.name} id={t.id} />
@@ -104,9 +104,12 @@ const Row = ({ title, h, children }: { title: string; h: number; children: React
     <Group>{children}</Group>
   </View>
 )
-function Strip<I>({ data, id, render, gap = 10 }: { data: I[]; id: (i: I) => string; render: (i: I, n: number) => React.ReactElement; gap?: number }) {
+/** Med `step` växer den markerade saken. När grannen krymper flyttas allt, så läget räknas om från platsen i raden. */
+function Strip<I>({ data, id, render, gap = 10, step }: { data: I[]; id: (i: I) => string; render: (i: I, n: number, onFocus?: () => void) => React.ReactElement; gap?: number; step?: number }) {
+  const list = useRef<FlatList<I>>(null)
+  const go = (n: number) => step ? () => requestAnimationFrame(() => list.current?.scrollToOffset({ offset: n * (z(step) + z(gap)), animated: true })) : undefined
   return (
-    <FlatList horizontal data={data} keyExtractor={id} renderItem={({ item, index }) => render(item, index)} showsHorizontalScrollIndicator={false} {...snapX}
+    <FlatList ref={list} horizontal data={data} keyExtractor={id} renderItem={({ item, index }) => render(item, index, go(index))} showsHorizontalScrollIndicator={false} {...snapX}
       initialNumToRender={9} windowSize={5} maxToRenderPerBatch={8} contentContainerStyle={{ paddingLeft: z(GUT), paddingRight: z(600), gap: z(gap) }} />
   )
 }
@@ -121,14 +124,14 @@ function CatRow({ k, c, nav, first }: { k: Kind; c: Category; nav: Nav; first?: 
     <Row title={c.name} h={ROW_H}>
       {data ? (
         data.length ? (
-          <Strip data={items} id={(i) => ('more' in i ? 'mer' : String(i.id))}
-            render={(i, n) => 'more' in i ? (
+          <Strip step={PW} data={items} id={(i) => ('more' in i ? 'mer' : String(i.id))}
+            render={(i, n, go) => 'more' in i ? (
               <View {...at(GUT)}>
-                <Item fid={`${row}:mer`} onPress={() => nav.grid(k, c)} on={{ backgroundColor: C.ink }} style={{ width: z(PW), height: z(PH), borderRadius: z(8), backgroundColor: C.up, justifyContent: 'center', padding: z(14) }}>
+                <Item fid={`${row}:mer`} onFocus={go} onPress={() => nav.grid(k, c)} on={{ backgroundColor: C.ink }} style={{ width: z(PW), height: z(PH), borderRadius: z(8), backgroundColor: C.up, justifyContent: 'center', padding: z(14) }}>
                   {(f) => <T s={17} w={700} c={f ? C.dark : C.ink}>Visa alla {data.length}</T>}
                 </Item>
               </View>
-            ) : <Poster t={i} row={row} first={first && n === 0} nav={nav} />} />
+            ) : <Poster t={i} row={row} first={first && n === 0} nav={nav} onFocus={go} />} />
         ) : <T c={C.dim} style={{ marginLeft: z(GUT) }}>Kategorin är tom</T>
       ) : err ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(14), marginLeft: z(GUT) }}><T c={C.dim}>{err}</T><Btn fid={`${row}:igen`} label="Försök igen" onPress={again} /></View>
@@ -247,7 +250,7 @@ export function Home({ nav }: { nav: Nav }) {
   if (big) lines.push({ key: 'stor', el: <Billboard t={big} nav={nav} /> })
   if (going.length) lines.push({ key: 'forts', el: <Row title="Fortsätt titta" h={212}><Strip data={going} gap={12} id={(p) => p.clip.key} render={(p, n) => <Resume p={p} nav={nav} first={!big && n === 0} />} /></Row> })
   if (s.liked.length) lines.push(ch('Mina kanaler', 'mina', s.liked))
-  if (s.mylist.length) lines.push({ key: 'lista', el: <Row title="Min lista" h={ROW_H}><Strip data={s.mylist} id={(t) => t.k + t.id} render={(t) => <Poster t={t} row="lista" nav={nav} />} /></Row> })
+  if (s.mylist.length) lines.push({ key: 'lista', el: <Row title="Min lista" h={ROW_H}><Strip step={PW} data={s.mylist} id={(t) => t.k + t.id} render={(t, _, go) => <Poster t={t} row="lista" nav={nav} onFocus={go} />} /></Row> })
   for (const { k, c } of pins) lines.push({ key: `${k}:${c.id}`, el: <CatRow k={k} c={c} nav={nav} /> })
   if (s.recent.length) lines.push(ch('Senast sedda kanaler', 'senast', s.recent))
   return <Page lines={lines} />
@@ -390,8 +393,8 @@ export function Search({ nav }: { nav: Nav }) {
   const c = useMemo(() => hits(liv.data, 'l'), [liv.data, term, s.hide, kinds.l])
   const busy = on && [ser, mov, liv].some((x) => !x.data && !x.err)
   const lines: Line[] = []
-  if (a.length) lines.push({ key: 's', el: <Row title="Serier" h={ROW_H}><Strip key={term} data={a} id={(t) => String(t.id)} render={(t) => <Poster t={t} row="sok" nav={nav} />} /></Row> })
-  if (b.length) lines.push({ key: 'm', el: <Row title="Filmer" h={ROW_H}><Strip key={term} data={b} id={(t) => String(t.id)} render={(t) => <Poster t={t} row="sok" nav={nav} />} /></Row> })
+  if (a.length) lines.push({ key: 's', el: <Row title="Serier" h={ROW_H}><Strip step={PW} key={term} data={a} id={(t) => String(t.id)} render={(t, _, go) => <Poster t={t} row="sok" nav={nav} onFocus={go} />} /></Row> })
+  if (b.length) lines.push({ key: 'm', el: <Row title="Filmer" h={ROW_H}><Strip step={PW} key={term} data={b} id={(t) => String(t.id)} render={(t, _, go) => <Poster t={t} row="sok" nav={nav} onFocus={go} />} /></Row> })
   if (c.length) lines.push({ key: 'l', el: <Row title="Kanaler" h={218}><Strip key={term} data={c} gap={12} id={(x) => String(x.id)} render={(x) => <View {...at(GUT)}><Card c={x} row="sokl" list={c} play={nav.live} /></View>} /></Row> })
   return (
     <View style={{ flex: 1 }}>
