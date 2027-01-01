@@ -22,7 +22,7 @@ def shot(name, w=1.5):
     time.sleep(w); n += 1
     with open(f'test/ut/{n:02}-{name}.png', 'wb') as f: f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
     say(f'{n:02} {name:22} fokus={focus()} igång={bool(sh("pidof se.mintv.app").strip())}')
-subprocess.run(['adb', 'install', '-r', 'android/app/build/outputs/apk/release/app-release.apk'], check=True)
+subprocess.run(['adb', 'install', '-r', 'test/app-x86.apk'], check=True)
 sh('settings put secure show_ime_with_hard_keyboard 0'); sh('logcat -c')
 def launch(): sh('monkey -p se.mintv.app -c android.intent.category.LEANBACK_LAUNCHER 1')
 launch(); time.sleep(12); shot('inloggning')

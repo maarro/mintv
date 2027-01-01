@@ -14,17 +14,23 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - run: npm ci && npm run typecheck && npx expo prebuild -p android --no-install
-      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86
-        working-directory: android
-      - name: Testfilm och testserver
+      - name: Redan byggd?
+        id: apk
+        uses: actions/cache@v4
+        with:
+          path: test/app-x86.apk
+          key: apk-x86-${{ hashFiles('src/**', 'assets/**', 'app.json', 'index.ts', 'package-lock.json') }}
+      - if: steps.apk.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil >/dev/null
-          cd test
-          printf '1\n00:00:01,000 --> 00:01:50,000\nTestundertext med å, ä och ö\n' > t.srt
-          ffmpeg -loglevel error -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i sine=440 -i t.srt -t 120 -c:v libx264 -preset ultrafast -g 50 -pix_fmt yuv420p -c:a aac -c:s srt -metadata:s:s:0 language=swe test.mkv
-          ffmpeg -loglevel error -i test.mkv -map 0:v -map 0:a -c copy -f mpegts test.ts
-          MOCK_HOST=10.0.2.2 nohup /usr/bin/python3 mock.py 8099 > mock.log 2>&1 &
+          npm ci && npm run typecheck && npx expo prebuild -p android --no-install
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86
+          cp app/build/outputs/apk/release/app-release.apk ../test/app-x86.apk
+      - name: Testserver
+        timeout-minutes: 3
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
+          cd test && MOCK_HOST=10.0.2.2 nohup /tmp/v/bin/python3 mock.py 8099 > mock.log 2>&1 < /dev/null &
+          sleep 3; curl -s "localhost:8099/player_api.php?username=test&password=test1" | head -c 200
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
