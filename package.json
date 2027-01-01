@@ -1,0 +1,35 @@
+{
+  "name": "mintv",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "EXPO_TV=1 expo start",
+    "web": "expo start --web",
+    "prebuild": "EXPO_TV=1 expo prebuild --clean",
+    "android": "EXPO_TV=1 expo run:android",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@expo-google-fonts/figtree": "^0.4.1",
+    "@expo/metro-runtime": "~58.0.19",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.5",
+    "expo-build-properties": "~58.0.12",
+    "expo-font": "~58.0.12",
+    "expo-image": "~58.0.19",
+    "expo-secure-store": "~58.0.4",
+    "expo-status-bar": "~58.0.6",
+    "expo-video": "~58.0.14",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "npm:react-native-tvos@0.88.2-0",
+    "react-native-web": "~0.21.4"
+  },
+  "devDependencies": {
+    "@react-native-tvos/config-tv": "^0.1.7",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "expo": { "install": { "exclude": ["react-native"] } }
+}

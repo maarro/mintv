@@ -1,0 +1,36 @@
+name: Bygg APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_TV: "1"
+      EXPO_NO_TELEMETRY: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx expo prebuild -p android --no-install
+      # Google TV-enheter kan vara både 32- och 64-bitars
+      - name: Bygg
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - run: cp android/app/build/outputs/apk/release/app-release.apk MinTV.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: MinTV, path: MinTV.apk }
+      - name: Lägg ut som senaste version
+        run: gh release create "bygge-${{ github.run_number }}" MinTV.apk --latest --title "Min TV, bygge ${{ github.run_number }}" --notes "Installera MinTV.apk på Google TV."

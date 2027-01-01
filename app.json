@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Min TV",
+    "slug": "mintv",
+    "version": "0.1.0",
+    "orientation": "default",
+    "backgroundColor": "#1c1015",
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "se.mintv.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "softwareKeyboardLayoutMode": "pan",
+      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#1c1015" }
+    },
+    "ios": {
+      "bundleIdentifier": "se.mintv.app",
+      "infoPlist": { "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": true } }
+    },
+    "plugins": [
+      ["@react-native-tvos/config-tv", { "androidTVBanner": "./assets/banner.png" }],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }],
+      "expo-video", "expo-secure-store", "expo-font"
+    ]
+  }
+}
