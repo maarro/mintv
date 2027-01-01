@@ -246,7 +246,7 @@ export function Guide({ play, goto }: { play: Play; goto: (t: string) => void })
       <View style={{ flex: 1, paddingHorizontal: z(40) }}>
         <Center>
           <T s={30} w={800}>Tablån visar dina gillade kanaler</T>
-          <T s={17} c="#ddd6d8">Gilla några kanaler först genom att hålla inne OK på dem.</T>
+          <T s={17} c="#ddd6d8">Gilla en kanal genom att hålla inne OK på den, eller välj Gilla i menyn medan du tittar.</T>
           <Btn first fid="tokan" label="Öppna Kanaler" onPress={() => goto('kanaler')} />
         </Center>
       </View>

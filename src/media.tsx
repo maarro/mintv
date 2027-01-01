@@ -238,7 +238,7 @@ export function Home({ nav }: { nav: Nav }) {
     return m.err ? <Fail err={m.err} again={() => { m.again(); r.again() }} /> : (
       <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: z(GUT), gap: z(14), alignItems: 'flex-start' }}>
         <T s={32} w={800}>Välj dina kanaler</T>
-        <T s={17} c="#ddd6d8" style={{ maxWidth: z(520) }}>Öppna Live, leta upp det du brukar titta på och håll inne OK för att gilla. Det du gillar hamnar här.</T>
+        <T s={17} c="#ddd6d8" style={{ maxWidth: z(520) }}>Öppna Live, leta upp det du brukar titta på och håll inne OK för att gilla, eller välj Gilla medan du tittar. Det du gillar hamnar här.</T>
         <Btn first fid="tolive" label="Öppna Live" onPress={() => nav.tab('live')} />
       </View>
     )
