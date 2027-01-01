@@ -8,7 +8,13 @@ permissions:
 jobs:
   tv:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { namn: a, api: 34, gpu: swangle_indirect }
+          - { namn: b, api: 31, gpu: swiftshader_indirect }
     env: { EXPO_TV: "1", EXPO_NO_TELEMETRY: "1" }
     steps:
       - uses: actions/checkout@v4
@@ -35,18 +41,20 @@ jobs:
           sleep 3; curl -s "localhost:8099/player_api.php?username=test&password=test1" | head -c 200
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 14
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: android-tv
           arch: x86
           profile: tv_1080p
           ram-size: 3072M
           disable-animations: false
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           script: python3 test/tv.py
       # Skärmbilderna läggs på en egen gren
       - if: always()
         run: |
           cp test/mock.log test/ut/ || true
-          cd test/ut && git init -q -b testbilder && git add -A
+          cd test/ut && git init -q -b testbilder-${{ matrix.namn }} && git add -A
           git -c user.name=test -c user.email=test@localhost commit -qm "Skärmbilder ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" testbilder
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" testbilder-${{ matrix.namn }}

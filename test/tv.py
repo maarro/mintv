@@ -4,7 +4,11 @@ os.makedirs('test/ut', exist_ok=True)
 LOG = open('test/ut/logg.txt', 'w')
 def say(*a):
     print(*a, flush=True); print(*a, file=LOG, flush=True)
-def sh(c, **k): return subprocess.run(['adb', 'shell', c], capture_output=True, text=True, **k).stdout
+def sh(c):
+    try: r = subprocess.run(['adb', 'shell', c], capture_output=True, text=True, timeout=40)
+    except subprocess.TimeoutExpired: return ''
+    if 'no devices' in r.stderr or 'offline' in r.stderr: say('EMULATORN DOG'); os._exit(1)
+    return r.stdout
 def focus():
     sh('uiautomator dump /sdcard/u.xml')
     x = sh('cat /sdcard/u.xml')
