@@ -27,9 +27,14 @@ sh('settings put secure show_ime_with_hard_keyboard 0'); sh('logcat -c')
 def launch(): sh('monkey -p se.mintv.app -c android.intent.category.LEANBACK_LAUNCHER 1')
 launch(); time.sleep(12); shot('inloggning')
 if focus() in (None, '?'): keys('D')
-for v in ('10.0.2.2:8099', 'test', 'test1'):
-    sh(f"input text '{v}'"); time.sleep(1); shot('skrivet', .3); keys('D')
-shot('innan-anslut', .3); keys('O'); shot('hem', 9)
+sh("input text '10.0.2.2:8099'"); shot('server-skriven')
+sh('input keyevent 66'); shot('efter-nasta')          # Nästa på tangentbordet
+sh("input text 'test'"); time.sleep(1); keys('B'); shot('tangentbord-stangt')
+keys('D'); shot('ner-med-pil')                        # pil ner när tangentbordet är stängt
+sh("input text 'test1'"); time.sleep(1); shot('losenord-skrivet', .3)
+sh('input keyevent 66'); shot('hem', 10)
+if focus() in ('Server', 'Lösenord', 'Användarnamn'):
+    say(open('test/mock.log').read()[-800:]); raise SystemExit('kom inte in')
 keys('D'); shot('rad'); keys('RRR'); shot('fyra-steg', 2.5)
 keys('D'); shot('nasta-rad', 2.5); keys('D'); shot('rad-tre', 2.5); keys('UUU', .8); shot('upp-igen')
 keys('U'); shot('flikar'); keys('D'); keys('D'); keys('R'); keys('O'); shot('serie', 4)
