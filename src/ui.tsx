@@ -1,6 +1,6 @@
 import { Image } from 'expo-image'
 import * as React from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import * as RN from 'react-native'
 import { type PressableProps, type StyleProp, StyleSheet, Text, type TextProps, type ViewProps, type ViewStyle, View, Pressable } from 'react-native'
 import { useStore } from './store'
@@ -9,7 +9,7 @@ import type { Channel, Program } from './xtream'
 // Designen är ritad på 960 x 540. Google TV är 960 bred, Apple TV 1920.
 const S = RN.Dimensions.get('window').width / 960
 export const z = (n: number) => Math.round(n * S * 2) / 2
-export const C = { bg: '#1c1015', up: '#35212a', hi: '#593340', ink: '#fbf1ec', dark: '#2a141b', dim: '#c9b1b1', hot: '#ff6f5b' }
+export const C = { bg: '#0e0c0e', up: '#262326', hi: '#4b2c34', ink: '#ffffff', dark: '#171417', dim: '#b9b0b4', hot: '#ff6f5b' }
 
 const fam = { 400: 'Figtree_400Regular', 600: 'Figtree_600SemiBold', 700: 'Figtree_700Bold', 800: 'Figtree_800ExtraBold' }
 export function T({ s = 15, w = 400, c = C.ink, style, ...p }: TextProps & { s?: number; w?: keyof typeof fam; c?: string }) {
@@ -23,6 +23,12 @@ export const Group = (p: ViewProps) => (Guide ? <Guide autoFocus {...p} /> : <Vi
 // Kommer ihåg vad som var markerat så att det är markerat igen när man kommer tillbaka från en kanal.
 let last = ''
 export const lastFocus = () => last
+export const setLast = (v: string) => void (last = v)
+const refs = new Map<string, any>()
+export const focusOn = (id: string) => {
+  const r = refs.get(id)
+  if (r) (r.requestTVFocus ?? r.focus)?.call(r)
+}
 
 type ItemProps = Omit<PressableProps, 'style' | 'children'> & {
   fid?: string
@@ -35,9 +41,15 @@ type ItemProps = Omit<PressableProps, 'style' | 'children'> & {
 export function Item({ fid, first, style, on, grow = 1, children, onFocus, onBlur, ...p }: ItemProps) {
   const [f, setF] = useState(false)
   const [prefer] = useState(first || (!!fid && fid === last)) // bara när den dyker upp, annars hoppar fokus
+  const mine = useRef<any>(null)
   return (
     <Pressable
       {...p}
+      ref={(r: any) => {
+        if (!fid) return
+        if (r) refs.set(fid, (mine.current = r))
+        else if (refs.get(fid) === mine.current) refs.delete(fid)
+      }}
       {...(prefer ? { hasTVPreferredFocus: true } : null)}
       testID={fid}
       delayLongPress={500}

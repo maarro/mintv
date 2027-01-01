@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, ScrollView, TextInput, View } from 'react-native'
-import { moveLiked, setFormat, signOut, toast, toggleLike, useEpg, useNow, useStore } from './store'
+import { getState, isHidden, moveLiked, setFormat, toggleHide, togglePin, signOut, toast, toggleLike, useEpg, useNow, useStore } from './store'
 import { Bar, Btn, C, Group, Heart, hm, Item, lastFocus, Logo, nowIn, T, z } from './ui'
 import * as X from './xtream'
 import type { Category, Channel, Info, Program } from './xtream'
@@ -12,12 +12,12 @@ const Center = ({ children }: { children: React.ReactNode }) => (
 const text = (e: unknown) => (e instanceof X.XtreamError ? e.message : 'Något gick fel. Prova igen.')
 
 // ---------- Hem ----------
-function Card({ c, row, first, list, play }: { c: Channel; row: string; first: boolean; list: Channel[]; play: Play }) {
+export function Card({ c, row, first, list, play }: { c: Channel; row: string; first?: boolean; list: Channel[]; play: Play }) {
   const now = useNow()
   const l = useEpg(c.id)
   const p = nowIn(l, now)
   return (
-    <Item fid={`${row}:${c.id}`} first={first} grow={1.06} onPress={() => play(c, list)} onLongPress={() => toggleLike(c)} style={{ width: z(204) }}>
+    <Item fid={`${row}:${c.id}`} first={first} onPress={() => play(c, list)} onLongPress={() => toggleLike(c)} style={{ width: z(204) }}>
       {(f) => (
         <>
           <View style={{ borderRadius: z(12), borderWidth: z(3), borderColor: f ? C.ink : 'transparent', overflow: 'hidden' }}>
@@ -30,46 +30,6 @@ function Card({ c, row, first, list, play }: { c: Channel; row: string; first: b
         </>
       )}
     </Item>
-  )
-}
-
-function Row({ title, id, list, play, first }: { title: string; id: string; list: Channel[]; play: Play; first?: boolean }) {
-  return (
-    <View style={{ marginBottom: z(20) }}>
-      <T s={19} w={700} style={{ marginLeft: z(40), marginBottom: z(10) }}>{title}</T>
-      <Group>
-        <FlatList
-          horizontal
-          data={list}
-          keyExtractor={(c) => String(c.id)}
-          showsHorizontalScrollIndicator={false}
-          style={{ overflow: 'visible' }}
-          contentContainerStyle={{ paddingHorizontal: z(40), gap: z(16), paddingVertical: z(4) }}
-          renderItem={({ item, index }) => <Card c={item} row={id} first={!!first && index === 0} list={list} play={play} />}
-        />
-      </Group>
-    </View>
-  )
-}
-
-export function Home({ play, goto }: { play: Play; goto: (t: string) => void }) {
-  const { liked, recent } = useStore()
-  const fresh = !/^(mina|senast):/.test(lastFocus())
-  if (!liked.length && !recent.length)
-    return (
-      <View style={{ flex: 1, paddingHorizontal: z(40) }}>
-        <Center>
-          <T s={34} w={800}>Välj dina kanaler</T>
-          <T s={17} c="#ecd6d2">Öppna Kanaler, leta upp det du brukar titta på och håll inne OK för att gilla. Det du gillar hamnar här.</T>
-          <Btn first fid="tokan" label="Öppna Kanaler" onPress={() => goto('kanaler')} />
-        </Center>
-      </View>
-    )
-  return (
-    <ScrollView contentContainerStyle={{ paddingTop: z(12) }} showsVerticalScrollIndicator={false}>
-      {liked.length > 0 && <Row title="Mina kanaler" id="mina" list={liked} play={play} first={fresh} />}
-      {recent.length > 0 && <Row title="Senast sedda" id="senast" list={recent} play={play} first={fresh && !liked.length} />}
-    </ScrollView>
   )
 }
 
@@ -119,6 +79,7 @@ export function Channels({ play }: { play: Play }) {
     X.categories(account).then(
       (c) => {
         if (!on) return
+        c = c.filter((x) => !isHidden(getState(), `l:${x.id}`, x.name))
         mem.cats = c
         setCats(c)
         if (!mem.cat && c[0]) setCat((mem.cat = c[0].id))
@@ -149,8 +110,9 @@ export function Channels({ play }: { play: Play }) {
   const shown = useMemo(() => {
     if (!searching || !list) return list
     const w = q.trim().toLowerCase().split(/\s+/)
-    return list.filter((c) => w.every((x) => c.name.toLowerCase().includes(x))).slice(0, 300)
-  }, [list, q, searching])
+    const ok = new Set(cats?.map((c) => c.id))
+    return list.filter((c) => (!cats || !c.cat || ok.has(c.cat)) && w.every((x) => c.name.toLowerCase().includes(x))).slice(0, 300)
+  }, [list, q, searching, cats])
 
   const pick = (id: string, now: boolean) => {
     clearTimeout(wait.current)
@@ -284,7 +246,7 @@ export function Guide({ play, goto }: { play: Play; goto: (t: string) => void })
       <View style={{ flex: 1, paddingHorizontal: z(40) }}>
         <Center>
           <T s={30} w={800}>Tablån visar dina gillade kanaler</T>
-          <T s={17} c="#ecd6d2">Gilla några kanaler först genom att hålla inne OK på dem.</T>
+          <T s={17} c="#ddd6d8">Gilla några kanaler först genom att hålla inne OK på dem.</T>
           <Btn first fid="tokan" label="Öppna Kanaler" onPress={() => goto('kanaler')} />
         </Center>
       </View>
@@ -297,7 +259,7 @@ export function Guide({ play, goto }: { play: Play; goto: (t: string) => void })
         <View style={{ flex: 1 }}>
           <T s={25} w={800} numberOfLines={1}>{s.p?.title ?? s.c.name}</T>
           <T s={14} c={C.dim} numberOfLines={1}>{s.p ? `${s.c.name} · ${hm(s.p.start)}–${hm(s.p.end)}` : 'Direkt'}</T>
-          <T s={15} c="#ecd6d2" numberOfLines={2} style={{ marginTop: z(4) }}>{s.p?.desc ?? ''}</T>
+          <T s={15} c="#ddd6d8" numberOfLines={2} style={{ marginTop: z(4) }}>{s.p?.desc ?? ''}</T>
         </View>
         <View style={{ flexDirection: 'row', gap: z(8), alignItems: 'flex-start' }}>
           {page > 0 && <Btn fid="nu" label="Nu" onPress={() => setPage(0)} />}
@@ -315,8 +277,47 @@ export function Guide({ play, goto }: { play: Play; goto: (t: string) => void })
   )
 }
 
+// ---------- Live ----------
+export function Live({ play }: { play: Play }) {
+  const { liked } = useStore()
+  const [v, setV] = useState(liked.length ? 'tabla' : 'kanaler')
+  return (
+    <View style={{ flex: 1 }}>
+      <Group style={{ flexDirection: 'row', gap: z(8), paddingHorizontal: z(40), paddingBottom: z(12) }}>
+        <Btn fid="live:tabla" label="Min tablå" active={v === 'tabla'} onPress={() => setV('tabla')} />
+        <Btn fid="live:kanaler" label="Alla kanaler" active={v === 'kanaler'} onPress={() => setV('kanaler')} />
+      </Group>
+      {v === 'tabla' ? <Guide play={play} goto={setV} /> : <Channels play={play} />}
+    </View>
+  )
+}
+
 // ---------- Mina val ----------
-export function Settings({ edit }: { edit: () => void }) {
+function CatPicker({ groups }: { groups: { k: string; name: string; list: Category[] }[] }) {
+  const s = useStore()
+  const [g, setG] = useState(0)
+  const { k, list } = groups[g]
+  return (
+    <Group style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', gap: z(8), marginBottom: z(8) }}>{groups.map((x, i) => <Btn key={x.k} fid={`kg:${x.k}`} active={i === g} label={x.name} onPress={() => setG(i)} />)}</View>
+      <FlatList key={k} data={list} keyExtractor={(c) => c.id} showsVerticalScrollIndicator={false} initialNumToRender={10} windowSize={5} ListEmptyComponent={<T c={C.dim}>Hämtar kategorier</T>}
+        renderItem={({ item: c }) => {
+          const key = `${k}:${c.id}`
+          const off = isHidden(s, key, c.name)
+          return (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(8), height: z(50), borderBottomWidth: 1, borderColor: '#ffffff1c' }}>
+              <T s={15} w={600} c={off ? '#8b8286' : C.ink} numberOfLines={1} style={{ flex: 1 }}>{c.name}</T>
+              {k !== 'l' && <Btn fid={`pin:${key}`} active={s.pins.includes(key)} label={s.pins.includes(key) ? 'På Hem' : 'Lägg på Hem'} onPress={() => togglePin(key)} />}
+              <Btn fid={`dolj:${key}`} label={off ? 'Dold' : 'Visas'} active={!off} onPress={() => toggleHide(key, c.name)} style={{ minWidth: z(84) }} />
+            </View>
+          )
+        }} />
+    </Group>
+  )
+}
+
+export function Settings({ edit, groups }: { edit: () => void; groups: { k: string; name: string; list: Category[] }[] }) {
+  const [v, setV] = useState<'kat' | 'ord'>('kat')
   const { liked, account, format } = useStore()
   const [info, setInfo] = useState<Info | null>(null)
   const [err, setErr] = useState('')
@@ -330,20 +331,25 @@ export function Settings({ edit }: { edit: () => void }) {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: z(12) }}><T c={C.dim}>{k}</T><T w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{v}</T></View>
   )
   return (
-    <View style={{ flex: 1, flexDirection: 'row', gap: z(40), paddingHorizontal: z(40) }}>
-      <Group style={{ flex: 1.3 }}>
-        <T s={19} w={700} style={{ marginBottom: z(8) }}>Gillade kanaler och ordning</T>
+    <View style={{ flex: 1, flexDirection: 'row', gap: z(36), paddingHorizontal: z(40) }}>
+      <Group style={{ flex: 1.7 }}>
+        <View style={{ flexDirection: 'row', gap: z(8), marginBottom: z(12) }}>
+          <Btn first fid="v:kat" active={v === 'kat'} label="Kategorier" onPress={() => setV('kat')} />
+          <Btn fid="v:ord" active={v === 'ord'} label="Kanalernas ordning" onPress={() => setV('ord')} />
+        </View>
+        {v === 'kat' ? <CatPicker groups={groups} /> : (<>
         {!liked.length && <T c={C.dim}>Du har inte gillat någon kanal än.</T>}
         <ScrollView showsVerticalScrollIndicator={false}>
           {liked.map((c, i) => (
             <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: z(8), height: z(50), borderBottomWidth: 1, borderColor: '#ffffff1c' }}>
               <T s={15} w={600} numberOfLines={1} style={{ flex: 1 }}>{c.name}</T>
-              <Btn fid={`upp:${c.id}`} first={i === 0} label="Upp" onPress={() => moveLiked(c.id, -1)} />
+              <Btn fid={`upp:${c.id}`} label="Upp" onPress={() => moveLiked(c.id, -1)} />
               <Btn fid={`ner:${c.id}`} label="Ner" onPress={() => moveLiked(c.id, 1)} />
               <Btn fid={`bort:${c.id}`} label="Ta bort" onPress={() => toggleLike(c)} />
             </View>
           ))}
         </ScrollView>
+        </>)}
       </Group>
       <Group style={{ flex: 1, gap: z(10) }}>
         <T s={19} w={700}>Konto</T>
@@ -352,7 +358,7 @@ export function Settings({ edit }: { edit: () => void }) {
         {info && line('Gäller till', info.expires ? new Date(info.expires * 1000).toLocaleDateString('sv-SE') : 'Utan slutdatum')}
         {info?.maxConnections != null && line('Skärmar samtidigt', String(info.maxConnections))}
         <View style={{ flexDirection: 'row', gap: z(8), marginTop: z(6), flexWrap: 'wrap' }}>
-          <Btn fid="byt" first={!liked.length} label="Ändra uppgifter" onPress={edit} />
+          <Btn fid="byt" label="Ändra uppgifter" onPress={edit} />
           <Btn fid="ut" label={sure ? 'Tryck igen för att logga ut' : 'Logga ut'} onPress={() => (sure ? signOut() : setSure(true))} onBlur={() => setSure(false)} />
         </View>
         <T s={19} w={700} style={{ marginTop: z(14) }}>Uppspelning</T>

@@ -75,11 +75,11 @@ export function Login({ onDone }: { onDone?: () => void }) {
     <ScrollView contentContainerStyle={{ flexGrow: 1, flexDirection: 'row', paddingHorizontal: z(56), paddingTop: z(44), gap: z(56) }} keyboardShouldPersistTaps="handled">
       <View style={{ flex: 1, paddingTop: z(22) }}>
         <T s={38} w={800}>Anslut din IPTV</T>
-        <T s={17} c="#ecd6d2" style={{ marginTop: z(10) }}>Skriv in Xtream-uppgifterna från din leverantör.</T>
+        <T s={17} c="#ddd6d8" style={{ marginTop: z(10) }}>Skriv in Xtream-uppgifterna från din leverantör.</T>
         <View style={{ marginTop: z(26), backgroundColor: C.up, borderRadius: z(14), padding: z(18), gap: z(12) }}>
           <T s={15} w={700}>Slipp skriva med fjärrkontrollen</T>
-          <T s={15} c="#ecd6d2">Öppna fjärrkontrollen i Google TV-appen på mobilen. Markera ett fält här så kan du skriva eller klistra in från mobilen.</T>
-          <T s={15} c="#ecd6d2">Har du en lång länk med username och password i? Klistra in hela i Server, så fylls resten i.</T>
+          <T s={15} c="#ddd6d8">Öppna fjärrkontrollen i Google TV-appen på mobilen. Markera ett fält här så kan du skriva eller klistra in från mobilen.</T>
+          <T s={15} c="#ddd6d8">Har du en lång länk med username och password i? Klistra in hela i Server, så fylls resten i.</T>
         </View>
       </View>
       <View style={{ width: z(400) }}>
@@ -87,7 +87,7 @@ export function Login({ onDone }: { onDone?: () => void }) {
         <Field label="Användarnamn" inputRef={u} value={user} onChangeText={(v) => { setErr(''); setUser(v) }} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => p.current?.focus()} />
         <Field label="Lösenord" inputRef={p} value={pass} onChangeText={(v) => { setErr(''); setPass(v) }} secureTextEntry={!show} returnKeyType="go" onSubmitEditing={go} />
         <View style={{ flexDirection: 'row', gap: z(10), marginTop: z(4) }}>
-          <Btn fid="login" label={busy ? 'Ansluter …' : 'Anslut'} onPress={go} style={{ backgroundColor: '#8b3d4b', minWidth: z(130) }} />
+          <Btn fid="login" label={busy ? 'Ansluter …' : 'Anslut'} onPress={go} style={{ backgroundColor: '#9a4a44', minWidth: z(130) }} />
           <Btn fid="show" label={show ? 'Dölj lösenord' : 'Visa lösenord'} onPress={() => setShow(!show)} />
           {onDone && <Btn fid="cancel" label="Avbryt" onPress={onDone} />}
         </View>

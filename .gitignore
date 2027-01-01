@@ -5,3 +5,8 @@ ios/
 dist/
 *.apk
 .env*
+test/ut/
+test/*.mkv
+test/*.ts
+test/*.srt
+test/*.log

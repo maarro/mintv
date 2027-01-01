@@ -8,7 +8,16 @@ import { Bar, Btn, C, Heart, hm, nextIn, nowIn, T, z } from './ui'
 import { type Channel, type Format, liveUrl } from './xtream'
 
 type Key = { eventType: string; eventKeyAction?: number }
-const useKeys: (f: (e: Key) => void) => void = RN.Platform.OS === 'web' ? () => {} : (RN as any).useTVEventHandler
+const useRaw: (f: (e: Key) => void) => void = RN.Platform.OS === 'web' ? () => {} : (RN as any).useTVEventHandler
+/** Ett anrop per knapptryck. Vissa enheter skickar både ner och upp för samma tryck. */
+export function useKeys(f: (k: string) => void) {
+  const down = useRef<Record<string, number>>({})
+  useRaw((e) => {
+    if (e.eventKeyAction === 0) down.current[e.eventType] = Date.now()
+    else if (e.eventKeyAction === 1 && Date.now() - (down.current[e.eventType] ?? 0) < 1500) return
+    f(e.eventType)
+  })
+}
 
 const source = (c: Channel, f: Format): VideoSource => ({
   uri: liveUrl(getState().account!, c.id, f),
@@ -70,17 +79,13 @@ export function Player({ start, from, onClose }: { start: Channel; from: Channel
     setPoke((x) => x + 1)
   }
 
-  // Vissa enheter skickar både ner och upp för samma tryck. Räkna dem som ett.
-  const downAt = useRef<Record<string, number>>({})
-  useKeys((e) => {
-    if (e.eventKeyAction === 0) downAt.current[e.eventType] = Date.now()
-    else if (e.eventKeyAction === 1 && Date.now() - (downAt.current[e.eventType] ?? 0) < 1500) return
+  useKeys((k) => {
     setPoke((x) => x + 1)
-    if (e.eventType === 'channelUp') zap(1)
-    else if (e.eventType === 'channelDown') zap(-1)
-    else if (!menu && e.eventType === 'up') { zap(1); setMenu(true) }
-    else if (!menu && e.eventType === 'down') { zap(-1); setMenu(true) }
-    else if (!menu && (e.eventType === 'left' || e.eventType === 'right')) setMenu(true)
+    if (k === 'channelUp') zap(1)
+    else if (k === 'channelDown') zap(-1)
+    else if (!menu && k === 'up') { zap(1); setMenu(true) }
+    else if (!menu && k === 'down') { zap(-1); setMenu(true) }
+    else if (!menu && (k === 'left' || k === 'right')) setMenu(true)
   })
 
   useEffect(() => {
@@ -100,11 +105,11 @@ export function Player({ start, from, onClose }: { start: Channel; from: Channel
       {!menu && <Pressable testID="bild" {...{ hasTVPreferredFocus: true }} style={StyleSheet.absoluteFill} onPress={() => setMenu(true)} onLongPress={like} delayLongPress={500} accessibilityLabel="Visa meny" />}
       {status === 'loading' && !failed && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator size="large" color={C.ink} /></View>}
       {menu && (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: z(40), paddingBottom: z(28), paddingTop: z(24), backgroundColor: '#1c1015e8' }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: z(40), paddingBottom: z(28), paddingTop: z(24), backgroundColor: '#0e0c0ee8' }}>
           <View style={{ flexDirection: 'row', gap: z(8) }}><T s={16} w={600}>{c.name}</T><Heart id={c.id} s={16} /></View>
           <T s={30} w={800} numberOfLines={1}>{failed ? 'Kanalen går inte att spela just nu' : (p?.title ?? 'Direkt')}</T>
           {failed ? (
-            <T s={15} c="#ecd6d2" style={{ marginTop: z(4) }}>Den kan ligga nere, eller så är kontot redan igång på en annan skärm.</T>
+            <T s={15} c="#ddd6d8" style={{ marginTop: z(4) }}>Den kan ligga nere, eller så är kontot redan igång på en annan skärm.</T>
           ) : (
             <>
               <Bar p={p} now={now} style={{ marginTop: z(8), height: z(5) }} />

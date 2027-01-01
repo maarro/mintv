@@ -3,7 +3,7 @@
 export type Account = { base: string; user: string; pass: string }
 export type Info = { status: string; expires: number | null; maxConnections: number | null; active: number | null }
 export type Category = { id: string; name: string }
-export type Channel = { id: number; name: string; logo: string | null }
+export type Channel = { id: number; name: string; logo: string | null; cat?: string }
 export type Program = { title: string; desc: string; start: number; end: number }
 export type Format = 'ts' | 'm3u8'
 
@@ -129,6 +129,7 @@ export async function channels(a: Account, category?: string): Promise<Channel[]
     .map((c) => ({
       id: Number(c.stream_id),
       name: String(c.name ?? 'Namnlös kanal').trim(),
+      cat: String(c.category_id ?? ''),
       logo: /^https?:\/\//.test(c.stream_icon ?? '') ? c.stream_icon : null,
     }))
 }
@@ -163,3 +164,111 @@ export async function epg(a: Account, id: number): Promise<Program[]> {
 
 export const liveUrl = (a: Account, id: number, f: Format) =>
   `${a.base}/live/${encodeURIComponent(a.user)}/${encodeURIComponent(a.pass)}/${id}.${f}`
+
+// ---------- film och serier ----------
+export type Kind = 'm' | 's'
+export type Title = {
+  k: Kind; id: number; name: string; year: string; img: string | null; back: string | null
+  rating: number | null; plot: string; genre: string; added: number; ext: string; cat: string
+}
+/** Något som går att spela: en film eller ett avsnitt. */
+export type Clip = {
+  key: string; id: number; ext: string; title: string; sub: string; img: string | null
+  of: Title; season?: number; num?: number; plot?: string; secs?: number | null
+}
+export type Details = { title: Title; cast: string; director: string; secs: number | null; seasons: { n: number; eps: Clip[] }[] }
+
+const url = (v: unknown) => {
+  const s = Array.isArray(v) ? v.find((x) => /^https?:\/\//.test(String(x))) : v
+  return typeof s === 'string' && /^https?:\/\//.test(s) ? s : null
+}
+const YEAR = /[([]\s*((?:19|20)\d\d)\s*[)\]]/
+/** "SE| Filmens namn (2024) [4K]" blir "Filmens namn". */
+export function neat(v: unknown) {
+  const raw = String(v ?? '').trim()
+  const s = raw
+    .replace(/^[\s|┃[(]*[A-Z0-9]{2,5}(?:[-/ ][A-Z]{2,5})?[\])]*\s*(?:[|┃:]|\s[-–]\s)\s*/, '')
+    .replace(YEAR, ' ')
+    .replace(/[[(]\s*(?:4k|uhd|fhd|hd|hevc|multi[^\])]*|sub[^\])]*|[a-z]{2,3})\s*[\])]/gi, ' ')
+    .replace(/\s+-\s*$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return s || raw || 'Utan titel'
+}
+const year = (...v: unknown[]) => {
+  for (const x of v) {
+    const m = String(x ?? '').match(/(?:19|20)\d\d/)
+    if (m) return m[0]
+  }
+  return ''
+}
+const rate = (v: unknown) => {
+  const n = num(v)
+  return n && n > 0 && n <= 10 ? n : null
+}
+
+const toTitle = (k: Kind, j: any): Title => ({
+  k,
+  id: Number(k === 'm' ? j.stream_id : j.series_id),
+  name: neat(j.name ?? j.title),
+  year: year(j.year, j.releaseDate, j.release_date, String(j.name ?? '').match(YEAR)?.[1]),
+  img: url(k === 'm' ? j.stream_icon : j.cover),
+  back: url(j.backdrop_path),
+  rating: rate(j.rating),
+  plot: String(j.plot ?? '').trim(),
+  genre: String(j.genre ?? '').trim(),
+  added: num(k === 'm' ? j.added : j.last_modified) ?? 0,
+  ext: String(j.container_extension || 'mp4'),
+  cat: String(j.category_id ?? ''),
+})
+
+export async function titleCategories(a: Account, k: Kind): Promise<Category[]> {
+  return list(await getJson(api(a, `&action=get_${k === 'm' ? 'vod' : 'series'}_categories`), 30000)).map((c) => ({
+    id: String(c.category_id),
+    name: String(c.category_name ?? 'Utan namn').trim(),
+  }))
+}
+
+/** Filmer eller serier i en kategori, nyast först. Utan kategori hämtas alla. */
+export async function titles(a: Account, k: Kind, category?: string): Promise<Title[]> {
+  const q = category ? `&category_id=${encodeURIComponent(category)}` : ''
+  const j = await getJson(api(a, `&action=${k === 'm' ? 'get_vod_streams' : 'get_series'}${q}`), 90000)
+  return list(j).map((x) => toTitle(k, x)).filter((t) => Number.isFinite(t.id)).sort((x, y) => y.added - x.added)
+}
+
+export async function details(a: Account, t: Title): Promise<Details> {
+  const j = await getJson(api(a, t.k === 'm' ? `&action=get_vod_info&vod_id=${t.id}` : `&action=get_series_info&series_id=${t.id}`), 30000)
+  const i = (Array.isArray(j?.info) ? j.info[0] : j?.info) ?? {}
+  const title: Title = {
+    ...t,
+    year: t.year || year(i.releasedate, i.releaseDate, i.release_date),
+    back: url(i.backdrop_path) ?? t.back,
+    img: t.img ?? url(i.movie_image) ?? url(i.cover_big) ?? url(i.cover),
+    plot: String(i.plot || i.description || t.plot || '').trim(),
+    genre: String(i.genre || t.genre || '').trim(),
+    rating: t.rating ?? rate(i.rating),
+    ext: String(j?.movie_data?.container_extension || t.ext),
+  }
+  const seasons = Object.entries<any>(j?.episodes ?? {})
+    .map(([n, e]) => {
+      const eps = list(e).map((x, idx): Clip => {
+        const nr = num(x.episode_num) ?? idx + 1
+        const s = num(x.season) ?? num(n) ?? 1
+        // Titeln upprepar ofta serienamnet: "Serien - S01E02 - Namnet"
+        const name = String(x.title ?? '').replace(/^.*?S\d+\s*E\d+\s*[-–:.]?\s*/i, '').trim()
+        return {
+          key: `e:${x.id}`, id: Number(x.id), ext: String(x.container_extension || 'mp4'), title: name || `Avsnitt ${nr}`,
+          sub: `${title.name} · S${s} A${nr}`, img: url(x.info?.movie_image) ?? title.back, of: title, season: s, num: nr,
+          plot: String(x.info?.plot ?? '').trim(), secs: num(x.info?.duration_secs),
+        }
+      })
+      return { n: eps[0]?.season ?? (Number(n) || 1), eps: eps.sort((x, y) => x.num! - y.num!) }
+    })
+    .filter((s) => s.eps.length)
+    .sort((x, y) => x.n - y.n)
+  return { title, cast: String(i.cast || i.actors || '').trim(), director: String(i.director || '').trim(), secs: num(i.duration_secs), seasons }
+}
+
+export const movieClip = (t: Title): Clip => ({ key: `m:${t.id}`, id: t.id, ext: t.ext, title: t.name, sub: t.year, img: t.back ?? t.img, of: t })
+export const clipUrl = (a: Account, c: Clip) =>
+  `${a.base}/${c.key[0] === 'm' ? 'movie' : 'series'}/${encodeURIComponent(a.user)}/${encodeURIComponent(a.pass)}/${c.id}.${c.ext}`

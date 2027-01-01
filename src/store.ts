@@ -2,11 +2,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
-import { type Account, type Channel, type Format, type Program, epg } from './xtream'
+import { type Account, type Channel, type Format, type Clip, type Program, type Title, epg } from './xtream'
 
-type State = { ready: boolean; account: Account | null; liked: Channel[]; recent: Channel[]; format: Format }
+type State = { ready: boolean; account: Account | null; liked: Channel[]; recent: Channel[]; format: Format
+  /** Titlar i Min lista */ mylist: Title[]
+  /** Hur långt man har kommit, per film eller avsnitt */ progress: Record<string, Progress>
+  /** Kategorier som visas på Hem / är dolda. Nyckel: 'm:12', 's:4' eller 'l:7' */ pins: string[]
+  hide: Record<string, boolean>
+}
+export type Progress = { clip: Clip; pos: number; dur: number; at: number; done?: boolean }
 
-let state: State = { ready: false, account: null, liked: [], recent: [], format: 'ts' }
+let state: State = { ready: false, account: null, liked: [], recent: [], format: 'ts', mylist: [], progress: {}, pins: [], hide: {} }
 const subs = new Set<() => void>()
 const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f))
 const set = (p: Partial<State>) => {
@@ -27,8 +33,8 @@ const secret = {
 
 const PREFS = 'mintv.prefs'
 const savePrefs = () => {
-  const { liked, recent, format } = state
-  AsyncStorage.setItem(PREFS, JSON.stringify({ liked, recent, format })).catch(() => {})
+  const { liked, recent, format, mylist, progress, pins, hide } = state
+  AsyncStorage.setItem(PREFS, JSON.stringify({ liked, recent, format, mylist, progress, pins, hide })).catch(() => {})
 }
 
 export async function load() {
@@ -40,12 +46,17 @@ export async function load() {
       const j = JSON.parse(p)
       if (Array.isArray(j.liked)) next.liked = j.liked
       if (Array.isArray(j.recent)) next.recent = j.recent
+      if (Array.isArray(j.mylist)) next.mylist = j.mylist
+      if (Array.isArray(j.pins)) next.pins = j.pins
+      if (j.progress && typeof j.progress === 'object') next.progress = j.progress
+      if (j.hide && typeof j.hide === 'object') next.hide = j.hide
       if (j.format === 'm3u8') next.format = 'm3u8'
     }
   } catch {}
   set(next)
 }
 
+const empty = { liked: [], recent: [], mylist: [], progress: {}, pins: [], hide: {} }
 export async function signIn(account: Account) {
   const old = state.account
   await secret.set(JSON.stringify(account))
@@ -53,7 +64,7 @@ export async function signIn(account: Account) {
   set({ account })
   // Kanalernas nummer gäller bara på samma server.
   if (old && old.base !== account.base) {
-    set({ liked: [], recent: [] })
+    set({ ...empty })
     savePrefs()
   }
 }
@@ -62,7 +73,7 @@ export async function signOut() {
   await secret.del().catch(() => {})
   await AsyncStorage.removeItem(PREFS).catch(() => {})
   cache.clear()
-  set({ account: null, liked: [], recent: [] })
+  set({ account: null, ...empty })
 }
 
 export const isLiked = (id: number) => state.liked.some((c) => c.id === id)
@@ -86,6 +97,57 @@ export function watched(c: Channel) {
 }
 export function setFormat(format: Format) {
   set({ format })
+  savePrefs()
+}
+
+export const inList = (t: Title) => state.mylist.some((x) => x.k === t.k && x.id === t.id)
+export function toggleList(t: Title) {
+  const on = !inList(t)
+  set({ mylist: on ? [t, ...state.mylist] : state.mylist.filter((x) => x.k !== t.k || x.id !== t.id) })
+  savePrefs()
+  toast(on ? `${t.name} ligger nu i Min lista` : `${t.name} är borttagen från Min lista`)
+}
+
+/** Sparar var man är. Är det bara eftertexter kvar räknas den som sedd, och nästa avsnitt står på tur. */
+export function saveProgress(clip: Clip, pos: number, dur: number, next?: Clip) {
+  if (!(dur > 0) || pos < 15) return
+  const done = pos / dur > 0.95
+  const progress = { ...state.progress, [clip.key]: { clip, pos, dur, at: Date.now(), done } }
+  if (done && next && !progress[next.key]) progress[next.key] = { clip: next, pos: 0, dur: next.secs || 1, at: Date.now() + 1 }
+  const keys = Object.keys(progress)
+  if (keys.length > 400) keys.sort((a, b) => progress[a].at - progress[b].at).slice(0, 50).forEach((k) => delete progress[k])
+  set({ progress })
+  savePrefs()
+}
+export function forget(clip: Clip) {
+  set({ progress: Object.fromEntries(Object.entries(state.progress).filter(([, p]) => p.clip.of.k !== clip.of.k || p.clip.of.id !== clip.of.id)) })
+  savePrefs()
+  toast(`${clip.of.name} är borttagen från Fortsätt titta`)
+}
+/** Det senaste man såg i varje film eller serie, om det inte är klart. */
+export function continueList(s: State): Progress[] {
+  const seen = new Set<string>()
+  return Object.values(s.progress)
+    .sort((a, b) => b.at - a.at)
+    .filter((p) => {
+      const k = p.clip.of.k + p.clip.of.id
+      if (seen.has(k)) return false
+      seen.add(k)
+      return !p.done
+    })
+    .slice(0, 20)
+}
+
+// Vuxenkategorier är dolda från början. Allt går att ändra i Mina val.
+const ADULT = /xxx|adult|vuxen|porn|18\s*\+|\+\s*18|erotic|erotik/i
+export const isHidden = (s: State, key: string, name: string) => s.hide[key] ?? ADULT.test(name)
+export function toggleHide(key: string, name: string) {
+  const h = !isHidden(state, key, name)
+  set({ hide: { ...state.hide, [key]: h }, pins: h ? state.pins.filter((p) => p !== key) : state.pins })
+  savePrefs()
+}
+export function togglePin(key: string) {
+  set({ pins: state.pins.includes(key) ? state.pins.filter((p) => p !== key) : [...state.pins, key], hide: { ...state.hide, [key]: false } })
   savePrefs()
 }
 
