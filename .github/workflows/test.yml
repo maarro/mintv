@@ -50,7 +50,7 @@ jobs:
           ram-size: 3072M
           disable-animations: false
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
-          script: python3 test/tv.py
+          script: KORT=${{ contains(github.event.head_commit.message, 'kort') && '1' || '' }} python3 test/tv.py
       # Skärmbilderna läggs på en egen gren
       - if: always()
         run: |

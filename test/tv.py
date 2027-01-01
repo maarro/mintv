@@ -19,7 +19,7 @@ def focus():
 K = dict(U=19, D=20, L=21, R=22, O=23, B=4)
 def keys(s, w=.5):
     for c in s: sh(f'input keyevent {K[c]}'); time.sleep(w)
-def hold(): sh('input keyevent --longpress 23'); time.sleep(1)
+def hold(): sh('input keyevent --duration 900 23 || input keyevent --longpress 23'); time.sleep(1)  # --duration finns från Android 14
 n = 0
 def shot(name, w=1.5):
     global n
@@ -39,6 +39,11 @@ sh("input text 'test1'"); time.sleep(1); shot('losenord-skrivet', .3)
 sh('input keyevent 66'); shot('hem', 10)
 if focus() in ('Server', 'Lösenord', 'Användarnamn'):
     say(open('test/mock.log').read()[-800:]); raise SystemExit('kom inte in')
+if os.environ.get('KORT'):
+    keys('U'); keys('RRR'); keys('O'); time.sleep(5); keys('R'); keys('D'); keys('D'); shot('kanal')
+    hold(); shot('gillad', .3); keys('D'); hold(); shot('tva', .3); keys('D'); hold(); shot('tre', .3)
+    keys('O'); shot('spelar', 8); keys('BB', 2); shot('tillbaka')
+    keys('UUUUUU', .6); keys('D'); shot('val'); keys('LL'); keys('O'); shot('tabla', 4); keys('DDR'); shot('tabla-rad', 1); raise SystemExit
 keys('D'); shot('rad'); keys('RRR'); shot('tre-hoger', 2); keys('RRRRRR', .15); shot('snabbt-hoger', 2); keys('LL'); shot('tva-vanster', 2)
 keys('D'); shot('nasta-rad', 2); keys('D'); shot('rad-tre', 2); keys('UUU', .8); keys('U'); shot('flik-hem')
 keys('D'); keys('R'); keys('O'); shot('serie', 4); keys('RO'); shot('min-lista', .6)
