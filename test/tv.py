@@ -19,7 +19,11 @@ def focus():
 K = dict(U=19, D=20, L=21, R=22, O=23, B=4)
 def keys(s, w=.5):
     for c in s: sh(f'input keyevent {K[c]}'); time.sleep(w)
-def hold(): sh('input keyevent --duration 900 23 || input keyevent --longpress 23'); time.sleep(1)  # --duration finns från Android 14
+def hold(t=.9):  # håller verkligen nere knappen, via emulatorns tangentbord
+    for v in (1, 0):
+        r = subprocess.run(['adb', 'emu', 'event', 'send', f'EV_KEY:KEY_ENTER:{v}'], capture_output=True, text=True)
+        if v: time.sleep(t)
+    say('  håll:', r.stdout.strip(), r.stderr.strip()); time.sleep(.3)
 n = 0
 def shot(name, w=1.5):
     global n
