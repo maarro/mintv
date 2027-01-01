@@ -2,13 +2,13 @@
   "expo": {
     "name": "Min TV",
     "slug": "mintv",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "default",
     "backgroundColor": "#0e0c0e",
     "icon": "./assets/icon.png",
     "android": {
       "package": "se.mintv.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0e0c0e" }

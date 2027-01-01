@@ -54,11 +54,11 @@ sh("input text 'test1'"); time.sleep(1); shot('losenord-skrivet', .3)
 sh('input keyevent 66'); shot('hem', 10)
 if focus() in ('Server', 'Lösenord', 'Användarnamn'):
     say(open('test/mock.log').read()[-800:]); raise SystemExit('kom inte in')
-if os.environ.get('KORT'):
-    keys('U'); keys('RRR'); keys('O'); time.sleep(5); keys('R'); keys('D'); keys('D'); shot('kanal'); KB = keyboard(); shot('efter-prov')
-    hold(); shot('gillad', .3); keys('D'); hold(); shot('tva', .3); keys('D'); hold(); shot('tre', .3)
-    keys('O'); shot('spelar', 8); keys('BB', 2); shot('tillbaka')
-    keys('UUUUUU', .6); keys('D'); shot('val'); keys('LL'); keys('O'); shot('tabla', 4); keys('DDR'); shot('tabla-rad', 1); raise SystemExit
+if os.environ.get('KORT'):  # Mina val: länder
+    keys('U'); keys('RRRR'); shot('flik'); keys('O'); shot('lander', 5)
+    keys('D'); keys('D'); shot('forsta-land', .5); keys('DD'); keys('O'); shot('doljer-tredje', .8); keys('O'); shot('visar-igen', .8)
+    keys('DDDD'); shot('langre-ner', .8); keys('B', 2); shot('hem-efter', 2); keys('D'); shot('hem-rad', 2)
+    keys('UU', .8); keys('RRR'); keys('O'); shot('live', 5); raise SystemExit
 keys('D'); shot('rad'); keys('RRR'); shot('tre-hoger', 2); keys('RRRRRR', .15); shot('snabbt-hoger', 2); keys('LL'); shot('tva-vanster', 2)
 keys('D'); shot('nasta-rad', 2); keys('D'); shot('rad-tre', 2); keys('UUU', .8); keys('U'); shot('flik-hem')
 keys('D'); keys('R'); keys('O'); shot('serie', 4); keys('RO'); shot('min-lista', .6)

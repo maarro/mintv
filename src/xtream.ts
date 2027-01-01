@@ -1,9 +1,11 @@
 // Allt som pratar med Xtream-servern. Inga andra filer känner till API:et.
 
+import { landOf } from './land'
+
 export type Account = { base: string; user: string; pass: string }
 export type Info = { status: string; expires: number | null; maxConnections: number | null; active: number | null }
 export type Category = { id: string; name: string }
-export type Channel = { id: number; name: string; logo: string | null; cat?: string }
+export type Channel = { id: number; name: string; logo: string | null; cat?: string; land?: string | null }
 export type Program = { title: string; desc: string; start: number; end: number }
 export type Format = 'ts' | 'm3u8'
 
@@ -130,6 +132,7 @@ export async function channels(a: Account, category?: string): Promise<Channel[]
       id: Number(c.stream_id),
       name: String(c.name ?? 'Namnlös kanal').trim(),
       cat: String(c.category_id ?? ''),
+      land: landOf(String(c.name ?? '').trim(), true),
       logo: /^https?:\/\//.test(c.stream_icon ?? '') ? c.stream_icon : null,
     }))
 }
@@ -169,7 +172,7 @@ export const liveUrl = (a: Account, id: number, f: Format) =>
 export type Kind = 'm' | 's'
 export type Title = {
   k: Kind; id: number; name: string; year: string; img: string | null; back: string | null
-  rating: number | null; plot: string; genre: string; added: number; ext: string; cat: string
+  rating: number | null; plot: string; genre: string; added: number; ext: string; cat: string; land?: string | null
 }
 /** Något som går att spela: en film eller ett avsnitt. */
 export type Clip = {
@@ -220,6 +223,7 @@ const toTitle = (k: Kind, j: any): Title => ({
   added: num(k === 'm' ? j.added : j.last_modified) ?? 0,
   ext: String(j.container_extension || 'mp4'),
   cat: String(j.category_id ?? ''),
+  land: landOf(String(j.name ?? j.title ?? '').trim(), true),
 })
 
 export async function titleCategories(a: Account, k: Kind): Promise<Category[]> {

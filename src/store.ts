@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
+import { landOf } from './land'
 import { type Account, type Channel, type Format, type Clip, type Program, type Title, epg } from './xtream'
 
 type State = { ready: boolean; account: Account | null; liked: Channel[]; recent: Channel[]; format: Format
@@ -9,10 +10,11 @@ type State = { ready: boolean; account: Account | null; liked: Channel[]; recent
   /** Hur långt man har kommit, per film eller avsnitt */ progress: Record<string, Progress>
   /** Kategorier som visas på Hem / är dolda. Nyckel: 'm:12', 's:4' eller 'l:7' */ pins: string[]
   hide: Record<string, boolean>
+  /** Länder man har valt att dölja (true) eller visa (false) */ lands: Record<string, boolean>
 }
 export type Progress = { clip: Clip; pos: number; dur: number; at: number; done?: boolean }
 
-let state: State = { ready: false, account: null, liked: [], recent: [], format: 'ts', mylist: [], progress: {}, pins: [], hide: {} }
+let state: State = { ready: false, account: null, liked: [], recent: [], format: 'ts', mylist: [], progress: {}, pins: [], hide: {}, lands: {} }
 const subs = new Set<() => void>()
 const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f))
 const set = (p: Partial<State>) => {
@@ -33,8 +35,8 @@ const secret = {
 
 const PREFS = 'mintv.prefs'
 const savePrefs = () => {
-  const { liked, recent, format, mylist, progress, pins, hide } = state
-  AsyncStorage.setItem(PREFS, JSON.stringify({ liked, recent, format, mylist, progress, pins, hide })).catch(() => {})
+  const { liked, recent, format, mylist, progress, pins, hide, lands } = state
+  AsyncStorage.setItem(PREFS, JSON.stringify({ liked, recent, format, mylist, progress, pins, hide, lands })).catch(() => {})
 }
 
 export async function load() {
@@ -50,13 +52,14 @@ export async function load() {
       if (Array.isArray(j.pins)) next.pins = j.pins
       if (j.progress && typeof j.progress === 'object') next.progress = j.progress
       if (j.hide && typeof j.hide === 'object') next.hide = j.hide
+      if (j.lands && typeof j.lands === 'object') next.lands = j.lands
       if (j.format === 'm3u8') next.format = 'm3u8'
     }
   } catch {}
   set(next)
 }
 
-const empty = { liked: [], recent: [], mylist: [], progress: {}, pins: [], hide: {} }
+const empty = { liked: [], recent: [], mylist: [], progress: {}, pins: [], hide: {}, lands: {} }
 export async function signIn(account: Account) {
   const old = state.account
   await secret.set(JSON.stringify(account))
@@ -140,7 +143,23 @@ export function continueList(s: State): Progress[] {
 
 // Vuxenkategorier är dolda från början. Allt går att ändra i Mina val.
 const ADULT = /xxx|adult|vuxen|porn|18\s*\+|\+\s*18|erotic|erotik/i
-export const isHidden = (s: State, key: string, name: string) => s.hide[key] ?? ADULT.test(name)
+// Arabiska är dolt tills man väljer något annat.
+export const landHidden = (s: State, land: string | null | undefined) => !!land && (s.lands[land] ?? land === 'ar')
+/** Eget val för kategorin går först, sedan land och vuxeninnehåll. */
+export const isHidden = (s: State, key: string, name: string) => s.hide[key] ?? (ADULT.test(name) || landHidden(s, landOf(name)))
+/** Tar bort enskilda titlar och kanaler från dolda länder, utom i kategorier man uttryckligen visar. */
+export const shownOnly = <I extends { land?: string | null; cat?: string }>(s: State, k: string, l: I[]) =>
+  l.filter((i) => !landHidden(s, i.land) || s.hide[`${k}:${i.cat}`] === false)
+/** Döljer eller visar länder. Tidigare val för ländernas kategorier nollas, så att valet slår igenom överallt. */
+export function setLands(ids: string[], hidden: boolean, keys: string[]) {
+  const drop = new Set(keys)
+  set({
+    lands: { ...state.lands, ...Object.fromEntries(ids.map((i) => [i, hidden])) },
+    hide: Object.fromEntries(Object.entries(state.hide).filter(([k]) => !drop.has(k))),
+    pins: hidden ? state.pins.filter((p) => !drop.has(p)) : state.pins,
+  })
+  savePrefs()
+}
 export function toggleHide(key: string, name: string) {
   const h = !isHidden(state, key, name)
   set({ hide: { ...state.hide, [key]: h }, pins: h ? state.pins.filter((p) => p !== key) : state.pins })

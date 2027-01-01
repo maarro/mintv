@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { Card, type Play } from './screens'
-import { continueList, forget, getState, isHidden, type Progress, toggleList, useStore } from './store'
+import { continueList, forget, getState, isHidden, type Progress, shownOnly, toggleList, useStore } from './store'
 import { Btn, C, Group, Item, T, tone, z } from './ui'
 import * as X from './xtream'
 import type { Category, Channel, Clip, Details, Kind, Title } from './xtream'
@@ -48,7 +48,12 @@ function useOnce<R>(key: string | null, f: (a: X.Account) => Promise<R>, wait = 
   return { data: get(), err, again: () => setN((x) => x + 1) }
 }
 const useCats = (k: Kind) => useOnce(`kat:${k}`, (a) => X.titleCategories(a, k))
-const useTitles = (k: Kind, cat?: string) => useOnce(cat ? `lista:${k}:${cat}` : null, (a) => X.titles(a, k, cat))
+function useTitles(k: Kind, cat?: string) {
+  const s = useStore()
+  const r = useOnce(cat ? `lista:${k}:${cat}` : null, (a) => X.titles(a, k, cat))
+  const data = useMemo(() => r.data && shownOnly(s, k, r.data), [r.data, s.lands, s.hide, k])
+  return { ...r, data }
+}
 const useDetails = (t: Title | null, wait = 0) => useOnce(t ? `info:${t.k}:${t.id}` : null, (a) => X.details(a, t!), wait)
 
 // ---------- byggstenar ----------
@@ -229,7 +234,7 @@ export function Home({ nav }: { nav: Nav }) {
     const mine = s.pins.map((p) => all.find(({ k, c }) => `${k}:${c.id}` === p)).filter((x) => !!x)
     // Innan man valt själv visas några av varje.
     return mine.length ? mine : [0, 1, 2].flatMap((i) => [all.filter((x) => x.k === 's')[i], all.filter((x) => x.k === 'm')[i]]).filter((x) => !!x)
-  }, [m.data, r.data, s.pins, s.hide])
+  }, [m.data, r.data, s.pins, s.hide, s.lands])
   const top = useTitles(pins[0]?.k ?? 'm', pins[0]?.c.id)
   const big = pick(top.data)
   const going = continueList(s)
@@ -259,7 +264,7 @@ export function Home({ nav }: { nav: Nav }) {
 export function Browse({ k, nav }: { k: Kind; nav: Nav }) {
   const s = useStore()
   const cats = useCats(k)
-  const shown = useMemo(() => cats.data?.filter((c) => !isHidden(s, `${k}:${c.id}`, c.name)) ?? [], [cats.data, s.hide, k])
+  const shown = useMemo(() => cats.data?.filter((c) => !isHidden(s, `${k}:${c.id}`, c.name)) ?? [], [cats.data, s.hide, s.lands, k])
   const top = useTitles(k, shown[0]?.id)
   const big = pick(top.data)
   if (cats.err) return <Fail err={cats.err} again={cats.again} />
@@ -385,12 +390,12 @@ export function Search({ nav }: { nav: Nav }) {
     if (!l || !on) return []
     const no = new Set(kinds[k]?.filter((c) => isHidden(s, `${k}:${c.id}`, c.name)).map((c) => c.id))
     const w = term.split(/\s+/)
-    return l.filter((x) => { const n = x.name.toLowerCase(); return w.every((p) => n.includes(p)) && !no.has(x.cat ?? '') })
+    return shownOnly(s, k, l).filter((x) => { const n = x.name.toLowerCase(); return w.every((p) => n.includes(p)) && !no.has(x.cat ?? '') })
       .sort((a, b) => Number(b.name.toLowerCase().startsWith(term)) - Number(a.name.toLowerCase().startsWith(term))).slice(0, 40)
   }
-  const a = useMemo(() => hits(ser.data, 's'), [ser.data, term, s.hide, kinds.s])
-  const b = useMemo(() => hits(mov.data, 'm'), [mov.data, term, s.hide, kinds.m])
-  const c = useMemo(() => hits(liv.data, 'l'), [liv.data, term, s.hide, kinds.l])
+  const a = useMemo(() => hits(ser.data, 's'), [ser.data, term, s.hide, s.lands, kinds.s])
+  const b = useMemo(() => hits(mov.data, 'm'), [mov.data, term, s.hide, s.lands, kinds.m])
+  const c = useMemo(() => hits(liv.data, 'l'), [liv.data, term, s.hide, s.lands, kinds.l])
   const busy = on && [ser, mov, liv].some((x) => !x.data && !x.err)
   const lines: Line[] = []
   if (a.length) lines.push({ key: 's', el: <Row title="Serier" h={ROW_H}><Strip step={PW} key={term} data={a} id={(t) => String(t.id)} render={(t, _, go) => <Poster t={t} row="sok" nav={nav} onFocus={go} />} /></Row> })

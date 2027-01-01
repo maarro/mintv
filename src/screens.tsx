@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, ScrollView, TextInput, View } from 'react-native'
-import { getState, isHidden, moveLiked, setFormat, toggleHide, togglePin, signOut, toast, toggleLike, useEpg, useNow, useStore } from './store'
+import { landName, landOf, landOrder } from './land'
+import { isHidden, landHidden, moveLiked, setFormat, setLands, shownOnly, toggleHide, togglePin, signOut, toast, toggleLike, useEpg, useNow, useStore } from './store'
 import { Bar, Btn, C, Group, Heart, hm, Item, lastFocus, Logo, nowIn, T, z } from './ui'
 import * as X from './xtream'
 import type { Category, Channel, Info, Program } from './xtream'
@@ -61,10 +62,13 @@ const mem: { acc: X.Account | null; cats: Category[] | null; byCat: Map<string, 
 }
 
 export function Channels({ play }: { play: Play }) {
-  const { account } = useStore()
+  const s = useStore()
+  const { account } = s
   if (mem.acc !== account) Object.assign(mem, { acc: account, cats: null, byCat: new Map(), all: null, cat: '', q: '' })
-  const [cats, setCats] = useState(mem.cats)
-  const [cat, setCat] = useState(mem.cat)
+  const [raw, setCats] = useState(mem.cats)
+  const cats = useMemo(() => raw?.filter((c) => !isHidden(s, `l:${c.id}`, c.name)) ?? null, [raw, s.hide, s.lands])
+  const [want, setCat] = useState(mem.cat)
+  const cat = cats?.some((c) => c.id === want) ? want : (cats?.[0]?.id ?? '')
   const [q, setQ] = useState(mem.q)
   const [list, setList] = useState<Channel[] | null>(null)
   const [err, setErr] = useState('')
@@ -74,20 +78,18 @@ export function Channels({ play }: { play: Play }) {
   const searching = q.trim().length > 1
 
   useEffect(() => {
-    if (cats || !account) return
+    if (raw || !account) return
     let on = true
     X.categories(account).then(
       (c) => {
         if (!on) return
-        c = c.filter((x) => !isHidden(getState(), `l:${x.id}`, x.name))
         mem.cats = c
         setCats(c)
-        if (!mem.cat && c[0]) setCat((mem.cat = c[0].id))
       },
       (e) => on && setErr(text(e)),
     )
     return () => void (on = false)
-  }, [account, cats, retry])
+  }, [account, raw, retry])
 
   useEffect(() => {
     if (!account || (!searching && !cat)) return
@@ -108,11 +110,13 @@ export function Channels({ play }: { play: Play }) {
   }, [account, cat, searching, retry])
 
   const shown = useMemo(() => {
-    if (!searching || !list) return list
+    if (!list) return list
+    const vis = shownOnly(s, 'l', list)
+    if (!searching) return vis
     const w = q.trim().toLowerCase().split(/\s+/)
     const ok = new Set(cats?.map((c) => c.id))
-    return list.filter((c) => (!cats || !c.cat || ok.has(c.cat)) && w.every((x) => c.name.toLowerCase().includes(x))).slice(0, 300)
-  }, [list, q, searching, cats])
+    return vis.filter((c) => (!cats || !c.cat || ok.has(c.cat)) && w.every((x) => c.name.toLowerCase().includes(x))).slice(0, 300)
+  }, [list, q, searching, cats, s.lands, s.hide])
 
   const pick = (id: string, now: boolean) => {
     clearTimeout(wait.current)
@@ -293,7 +297,49 @@ export function Live({ play }: { play: Play }) {
 }
 
 // ---------- Mina val ----------
-function CatPicker({ groups }: { groups: { k: string; name: string; list: Category[] }[] }) {
+type Groups = { k: string; name: string; list: Category[] }[]
+/** Ett land i taget: kanaler, film och serier på en gång. */
+function LandPicker({ groups }: { groups: Groups }) {
+  const s = useStore()
+  const rows = useMemo(() => {
+    const m = new Map<string, { keys: string[]; n: Record<string, number> }>()
+    for (const { k, list } of groups)
+      for (const c of list) {
+        const id = landOf(c.name)
+        if (!id) continue
+        const r = m.get(id) ?? { keys: [], n: {} }
+        r.keys.push(`${k}:${c.id}`)
+        r.n[k] = (r.n[k] ?? 0) + 1
+        m.set(id, r)
+      }
+    // Arabiska visas alltid, eftersom det är dolt från början.
+    if (!m.has('ar')) m.set('ar', { keys: [], n: {} })
+    return landOrder.filter((id) => m.has(id)).map((id) => ({ id, ...m.get(id)! }))
+  }, [groups.map((g) => g.list.length).join()])
+  const all = (hidden: boolean) => setLands(rows.map((r) => r.id), hidden, rows.flatMap((r) => r.keys))
+  const what = (n: Record<string, number>) => [n.l && `${n.l} med kanaler`, n.m && `${n.m} med film`, n.s && `${n.s} med serier`].filter(Boolean).join(', ')
+  return (
+    <Group style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', gap: z(8), marginBottom: z(8) }}>
+        <Btn fid="land:ingen" label="Dölj alla" onPress={() => all(true)} />
+        <Btn fid="land:alla" label="Visa alla" onPress={() => all(false)} />
+      </View>
+      <FlatList data={rows} keyExtractor={(r) => r.id} showsVerticalScrollIndicator={false} initialNumToRender={10} windowSize={5}
+        ListFooterComponent={<T s={14} c={C.dim} style={{ paddingVertical: z(14) }}>Kategorier utan land i namnet väljer du under Kategorier.</T>}
+        renderItem={({ item: r }) => {
+          const off = landHidden(s, r.id)
+          return (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), height: z(52), borderBottomWidth: 1, borderColor: '#ffffff1c' }}>
+              <T s={16} w={600} c={off ? '#8b8286' : C.ink} numberOfLines={1}>{landName.get(r.id)}</T>
+              <T s={13} c={C.dim} numberOfLines={1} style={{ flex: 1 }}>{what(r.n) && `Kategorier: ${what(r.n)}`}</T>
+              <Btn fid={`land:${r.id}`} label={off ? 'Dold' : 'Visas'} active={!off} onPress={() => setLands([r.id], !off, r.keys)} style={{ minWidth: z(84) }} />
+            </View>
+          )
+        }} />
+    </Group>
+  )
+}
+function CatPicker({ groups }: { groups: Groups }) {
   const s = useStore()
   const [g, setG] = useState(0)
   const { k, list } = groups[g]
@@ -316,8 +362,8 @@ function CatPicker({ groups }: { groups: { k: string; name: string; list: Catego
   )
 }
 
-export function Settings({ edit, groups }: { edit: () => void; groups: { k: string; name: string; list: Category[] }[] }) {
-  const [v, setV] = useState<'kat' | 'ord'>('kat')
+export function Settings({ edit, groups }: { edit: () => void; groups: Groups }) {
+  const [v, setV] = useState<'land' | 'kat' | 'ord'>('land')
   const { liked, account, format } = useStore()
   const [info, setInfo] = useState<Info | null>(null)
   const [err, setErr] = useState('')
@@ -334,10 +380,11 @@ export function Settings({ edit, groups }: { edit: () => void; groups: { k: stri
     <View style={{ flex: 1, flexDirection: 'row', gap: z(36), paddingHorizontal: z(40) }}>
       <Group style={{ flex: 1.7 }}>
         <View style={{ flexDirection: 'row', gap: z(8), marginBottom: z(12) }}>
-          <Btn first fid="v:kat" active={v === 'kat'} label="Kategorier" onPress={() => setV('kat')} />
-          <Btn fid="v:ord" active={v === 'ord'} label="Kanalernas ordning" onPress={() => setV('ord')} />
+          <Btn first fid="v:land" active={v === 'land'} label="Länder" onPress={() => setV('land')} />
+          <Btn fid="v:kat" active={v === 'kat'} label="Kategorier" onPress={() => setV('kat')} />
+          <Btn fid="v:ord" active={v === 'ord'} label="Kanalordning" onPress={() => setV('ord')} />
         </View>
-        {v === 'kat' ? <CatPicker groups={groups} /> : (<>
+        {v === 'land' ? <LandPicker groups={groups} /> : v === 'kat' ? <CatPicker groups={groups} /> : (<>
         {!liked.length && <T c={C.dim}>Du har inte gillat någon kanal än.</T>}
         <ScrollView showsVerticalScrollIndicator={false}>
           {liked.map((c, i) => (

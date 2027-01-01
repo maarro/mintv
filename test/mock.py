@@ -12,9 +12,9 @@ b = lambda s: base64.b64encode(s.encode()).decode()
 A = ['Fyren', 'Spårvagn', 'Arkivet', 'Månbas', 'Toppstugan', 'Vintervägen', 'Portvik', 'Stormen', 'Lotsen', 'Myren', 'Nattåget', 'Bruket', 'Sundet', 'Glasbåten', 'Ravinen', 'Kajen']
 B = ['på Grisslan', '14', 'i Tallmo', 'Ymer', 'vid sjön', 'norrut', 'i mörker', 'i väst', 'utan hamn', 'viskar', 'till Vik', 'som brann']
 name = lambda i: f'{A[i % 16]} {B[i * 7 % 12]}'
-VC = ['SE | Nya filmer', 'SE | Drama', 'SE | Barnfilm', 'EN | Action', 'EN | Comedy', 'XXX | Adult'] + [f'EN | Samling {i}' for i in range(20)]
-SC = ['SE | Svenska serier', 'SE | Krim', 'EN | Series A-Z', 'Kids'] + [f'EN | Serier {i}' for i in range(10)]
-LC = ['SE | Sverige', 'SE | Sport', 'NO | Norge', 'UK | General', 'Film'] + [f'Övrigt {i}' for i in range(20)]
+VC = ['AR | Arabic Movies', 'SE | Nya filmer', 'SE | Drama', 'SE | Barnfilm', 'EN | Action', 'EN | Comedy', 'XXX | Adult'] + [f'EN | Samling {i}' for i in range(20)]
+SC = ['ARABIC SERIES', 'SE | Svenska serier', 'SE | Krim', 'EN | Series A-Z', 'Kids'] + [f'EN | Serier {i}' for i in range(10)]
+LC = ['SE | Sverige', 'SE | Sport', 'NO | Norge', 'UK | General', 'Film', 'AR | MBC', '|EG| Egypt', 'TR | Ulusal', 'DE | Vollprogramm'] + [f'Övrigt {i}' for i in range(20)]
 LN = ['Nordkanalen HD', 'Sport Ett FHD', 'Kust TV', 'Nyhetsrummet', 'Film Natt', 'Vildmark 4K', 'Barnkanalen Kul', 'Retro 80']
 PG = ['Kvällsnytt', 'Båtbyggarna – på djupt vatten', 'Fotboll: Norrvik–Söderhamra', 'Frågekampen', 'Å, vilken dag!']
 PLOT = 'När ljuset tänds efter trettio mörka år återvänder Maja till ön för att ta reda på vem som bor där. Men någon har redan packat hennes väska.'
@@ -41,12 +41,12 @@ def pic(i, w, h):
     return o.getvalue()
 
 def movie(i):
-    return {'num': i, 'name': f'SE| {name(i)} ({2010 + i % 17})', 'stream_id': 5000 + i, 'stream_icon': f'{base}/p/{i}.jpg' if i % 9 else '', 'rating': str(5 + i % 45 / 10), 'added': str(1800000000 - i * 5000), 'category_id': str(0 if i < 60 else i % len(VC)), 'container_extension': 'mkv'}
+    return {'num': i, 'name': f'{"AR" if i % 11 == 5 else "SE"}| {name(i)} ({2010 + i % 17})', 'stream_id': 5000 + i, 'stream_icon': f'{base}/p/{i}.jpg' if i % 9 else '', 'rating': str(5 + i % 45 / 10), 'added': str(1800000000 - i * 5000), 'category_id': str(1 if i < 60 else i % len(VC)), 'container_extension': 'mkv'}
 def serie(i):
     return {'num': i, 'name': f'{name(i + 3)}', 'series_id': 7000 + i, 'cover': f'{base}/p/{i + 500}.jpg', 'plot': PLOT, 'genre': 'Drama, Mystik', 'releaseDate': '2025-10-01', 'rating': '8.1', 'last_modified': str(1800000000 - i * 5000), 'backdrop_path': [f'{base}/b/{i + 500}.jpg'], 'category_id': str(i % len(SC))}
 M = [movie(i) for i in range(9000)]
 S = [serie(i) for i in range(1500)]
-L = [{'num': i, 'name': LN[i % 8] + ('' if i < 8 else f' {i}'), 'stream_id': 1000 + i, 'stream_icon': '', 'category_id': str(0 if i < 400 else i % len(LC))} for i in range(8000)]
+L = [{'num': i, 'name': ('AR: ' if i % 10 == 3 else '') + LN[i % 8] + ('' if i < 8 else f' {i}'), 'stream_id': 1000 + i, 'stream_icon': '', 'category_id': str(0 if i < 400 else i % len(LC))} for i in range(8000)]
 
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
