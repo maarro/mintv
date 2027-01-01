@@ -43,7 +43,8 @@ type ItemProps = Omit<PressableProps, 'style' | 'children'> & {
   grow?: number
   children: React.ReactNode | ((f: boolean) => React.ReactNode)
 }
-export function Item({ fid, first, style, on, grow = 1, children, onFocus, onBlur, ...p }: ItemProps) {
+export function Item({ fid, first, style, on, grow = 1, children, onFocus, onBlur, onLongPress, ...p }: ItemProps) {
+  const held = useRef(0)
   const [f, setF] = useState(false)
   const [prefer] = useState(first || (!!fid && fid === last)) // bara när den dyker upp, annars hoppar fokus
   const mine = useRef<any>(null)
@@ -58,6 +59,12 @@ export function Item({ fid, first, style, on, grow = 1, children, onFocus, onBlu
       {...(prefer ? { hasTVPreferredFocus: true } : null)}
       testID={fid}
       delayLongPress={500}
+      onLongPress={onLongPress && ((e) => {
+        // Knappen kan upprepas medan den hålls nere. Räkna det som en gång.
+        const t = Date.now()
+        if (t - held.current > 1200) onLongPress(e)
+        held.current = t
+      })}
       onFocus={(e) => {
         if (fid && !/^(p|flik):/.test(fid)) last = fid
         if (fid) current = fid
