@@ -7,10 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
 import { Login } from './Login'
 import { Browse, Detail, Grid, Home, type Nav, Search, useAllCats } from './media'
-import { Player } from './Player'
+import { Player, useKeys } from './Player'
 import { Live, Settings } from './screens'
 import { load, useNow, useStore, useToast } from './store'
-import { Btn, C, focusOn, Group, hm, lastFocus, refOf, setLast, T, z } from './ui'
+import { Btn, C, focusOn, Group, hm, lastFocus, longSelect, refOf, setLast, T, z } from './ui'
 import { VodPlayer } from './VodPlayer'
 import type { Category, Channel, Clip, Kind, Title } from './xtream'
 
@@ -59,6 +59,8 @@ export default function App() {
   const n = useRef(0)
   useEffect(() => void load(), [])
   useEffect(() => { if (!account) { setStack([]); setTabRaw('hem') } }, [account])
+
+  useKeys(useCallback((k: string) => { if (k === 'longSelect') longSelect() }, []))
 
   const push = useCallback((l: Layer) => setStack((s) => [...s, { ...l, id: ++n.current, back: lastFocus() }]), [])
   const pop = useCallback(() => setStack((s) => {

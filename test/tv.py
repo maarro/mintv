@@ -19,16 +19,22 @@ def focus():
 K = dict(U=19, D=20, L=21, R=22, O=23, B=4)
 def keys(s, w=.5):
     for c in s: sh(f'input keyevent {K[c]}'); time.sleep(w)
-def keyboard():
+def enter(dev, t):
+    return sh(f'sendevent {dev} 1 28 1; sendevent {dev} 0 0 0; sleep {t}; sendevent {dev} 1 28 0; sendevent {dev} 0 0 0; echo klar').strip()
+def keyboard():  # hittar tangentbordet som verkligen når appen: ett kort tryck ska öppna kanalen
     subprocess.run(['adb', 'root'], capture_output=True); time.sleep(3); subprocess.run(['adb', 'wait-for-device'], timeout=30)
-    dev = None
+    dev, out = None, []
     for l in sh('getevent -pl').splitlines():
         if l.startswith('add device'): dev = l.split()[-1]
-        if 'KEY_ENTER' in l: return dev
-KB = keyboard(); say('tangentbord', KB)
-def hold(t=.9):  # håller verkligen nere knappen
-    r = sh(f'sendevent {KB} 1 28 1; sendevent {KB} 0 0 0; sleep {t}; sendevent {KB} 1 28 0; sendevent {KB} 0 0 0; echo klar')
-    say('  håll:', r.strip()); time.sleep(.3)
+        if 'name:' in l: nm = l.split(':', 1)[1].strip()
+        if 'KEY_ENTER' in l: out.append((dev, nm))
+    say('  tangentbord:', out)
+    for d, nm in out:
+        enter(d, .05); time.sleep(5); f = focus(); say('  provar', d, nm, f)
+        if 'kan:' not in (f or ''): keys('BB' if (f or '').startswith('p:') else 'B', 2); return d
+KB = None
+def hold(t=.9):
+    say('  håll:', enter(KB, t)); time.sleep(.3)
 n = 0
 def shot(name, w=1.5):
     global n
@@ -49,7 +55,7 @@ sh('input keyevent 66'); shot('hem', 10)
 if focus() in ('Server', 'Lösenord', 'Användarnamn'):
     say(open('test/mock.log').read()[-800:]); raise SystemExit('kom inte in')
 if os.environ.get('KORT'):
-    keys('U'); keys('RRR'); keys('O'); time.sleep(5); keys('R'); keys('D'); keys('D'); shot('kanal')
+    keys('U'); keys('RRR'); keys('O'); time.sleep(5); keys('R'); keys('D'); keys('D'); shot('kanal'); KB = keyboard(); shot('efter-prov')
     hold(); shot('gillad', .3); keys('D'); hold(); shot('tva', .3); keys('D'); hold(); shot('tre', .3)
     keys('O'); shot('spelar', 8); keys('BB', 2); shot('tillbaka')
     keys('UUUUUU', .6); keys('D'); shot('val'); keys('LL'); keys('O'); shot('tabla', 4); keys('DDR'); shot('tabla-rad', 1); raise SystemExit

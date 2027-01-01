@@ -27,6 +27,9 @@ export const setLast = (v: string) => void (last = v)
 const refs = new Map<string, any>()
 export const refOf = (id: string) => refs.get(id) ?? null
 let current = ''
+let holder: (() => void) | null = null
+/** Anropas när TV:n säger att OK hålls nere. */
+export const longSelect = () => holder?.()
 /** Flyttar markeringen. En vy som precis visats igen hinner inte alltid med, så det provas några gånger. */
 export const focusOn = (id: string, tries = 10) => {
   const r = refs.get(id)
@@ -43,8 +46,16 @@ type ItemProps = Omit<PressableProps, 'style' | 'children'> & {
   grow?: number
   children: React.ReactNode | ((f: boolean) => React.ReactNode)
 }
-export function Item({ fid, first, style, on, grow = 1, children, onFocus, onBlur, onLongPress, ...p }: ItemProps) {
+export function Item({ fid, first, style, on, grow = 1, children, onFocus, onBlur, onPress, onLongPress, ...p }: ItemProps) {
   const held = useRef(0)
+  // Knappen kan upprepas medan den hålls nere, och kommer ibland bara som TV-händelse. Räkna allt som en gång.
+  const long = (e?: any) => {
+    const t = Date.now()
+    if (t - held.current > 1200) onLongPress?.(e)
+    held.current = t
+  }
+  const longNow = useRef(long)
+  longNow.current = long
   const [f, setF] = useState(false)
   const [prefer] = useState(first || (!!fid && fid === last)) // bara när den dyker upp, annars hoppar fokus
   const mine = useRef<any>(null)
@@ -59,15 +70,15 @@ export function Item({ fid, first, style, on, grow = 1, children, onFocus, onBlu
       {...(prefer ? { hasTVPreferredFocus: true } : null)}
       testID={fid}
       delayLongPress={500}
-      onLongPress={onLongPress && ((e) => {
-        // Knappen kan upprepas medan den hålls nere. Räkna det som en gång.
-        const t = Date.now()
-        if (t - held.current > 1200) onLongPress(e)
-        held.current = t
-      })}
+      onPress={(e) => {
+        if (onLongPress && Date.now() - held.current < 1200) return // släppet efter ett långtryck
+        onPress?.(e)
+      }}
+      onLongPress={onLongPress && long}
       onFocus={(e) => {
         if (fid && !/^(p|flik):/.test(fid)) last = fid
         if (fid) current = fid
+        holder = onLongPress ? () => longNow.current() : null
         setF(true)
         onFocus?.(e)
       }}
